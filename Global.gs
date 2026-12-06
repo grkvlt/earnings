@@ -1,6 +1,7 @@
 /**
  * Created 12 October 2026
- * Updated 13 October 2026
+ * Updated 03 December 2026
+ * 
  * Copyright 2026 by Andrew Donald Kennedy
  */
 
@@ -28,22 +29,23 @@ const HEADERS = [
   "Type",        //  2 "
   "Date",        //  3 y/m/d
   "Guest",       //  4 "
-  "Start",       //  5 y/m/d
-  "End",         //  6 y/m/d
-  "Nights",      //  7 n
-  "Gross",       //  8 $
-  "Service",     //  9 $
-  "Cleaning",    // 10 $
-  "Linen",       // 11 $
-  "Pet",         // 12 $
-  "Tourist",     // 13 $
-  "Co-Host",     // 14 $
-  "Adjust",      // 15 $
-  "Payout",      // 16 $
-  "Airbnb",      // 17 $ = Payout[16] + Tourist[13]
-  "Comm",        // 18 $ = 15% of Payout[16] rounded to .00
-  "Change",      // 19 $ = Listings sheet Fee column
-  "Income",      // 20 $ = Airbnb[18] - ( Commission[19] + Change[20] )
+  "Status",      //  5 "
+  "Start",       //  6 y/m/d
+  "End",         //  7 y/m/d
+  "Nights",      //  8 n
+  "Gross",       //  9 $
+  "Service",     // 10 $
+  "Cleaning",    // 11 $
+  "Linen",       // 12 $
+  "Pet",         // 13 $
+  "Tourist",     // 14 $
+  "Co-Host",     // 15 $
+  "Adjust",      // 16 $
+  "Payout",      // 17 $
+  "Airbnb",      // 18 $ = Payout[16] + Tourist[13]
+  "Comm",        // 19 $ = 15% of Payout[16] rounded to .00
+  "Change",      // 21 $ = Listings sheet Fee column
+  "Income",      // 22 $ = Airbnb[18] - ( Commission[19] + Change[20] )
 ];
 NHEADERS = HEADERS.length;
 
@@ -88,3 +90,7 @@ const REPORT_FOLDER = "report.folder";
 const REPORT_PREFIX = "report.prefix";
 const CSV_PREFIX = "csv.prefix";
 const COMMISSION = "commission.percent";
+const TOURIST_LEVY = "tourist.percent";
+
+// Spreadsheet
+var SPREADSHEET;
