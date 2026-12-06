@@ -1,6 +1,7 @@
 /**
  * Created 06 October 2026
- * Updated 13 October 2026
+ * Updated 14 October 2026
+ * 
  * Copyright 2026 by Andrew Donald Kennedy
  */
 
@@ -36,9 +37,9 @@ function importNewestAirbnbCSV() {
   while (files.hasNext()) {
     var f = files.next();
     if (f.getName().startsWith(CONFIG[CSV_PREFIX]) && f.getName().endsWith(".csv")) {
-      if (f.getDateCreated() > when) {
+      if (f.getLastUpdated() > when) {
         latestFile = f;
-        when = f.getDateCreated();
+        when = f.getLastUpdated();
       }
     }
   }
