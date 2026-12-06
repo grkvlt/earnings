@@ -1,6 +1,7 @@
 /**
  * Created 06 October 2026
- * Updated 13 October 2026
+ * Updated 03 December 2026
+ * 
  * Copyright 2026 by Andrew Donald Kennedy
  */
 
@@ -39,9 +40,11 @@ function generateAirbnbReport() {
   const columnIndex = (h) => headers.findIndex((s) => s.localeCompare(h, "en") === 0);
 
   // look up column numbers
-  const colDate = columnIndex("Date");
+  // const colDate = columnIndex("Date");
   const colType = columnIndex("Type");
   const colCode = columnIndex("Confirmation Code");
+  const colBookingDate = columnIndex("Booking date");
+  const colBookingStatus = columnIndex("Booking status");
   const colStartDate = columnIndex("Start date");
   const colEndDate = columnIndex("End date");
   const colNights = columnIndex("Nights");
@@ -62,7 +65,7 @@ function generateAirbnbReport() {
     return;
   }
 
-  var bookings = { };
+  const BOOKINGS = { };
 
   // Process data rows
   for (var i = 1; i < data.length; i++) {
@@ -75,8 +78,8 @@ function generateAirbnbReport() {
     if (!code || code === "" || type == "Payout" || type == "Misc Credit") continue;
     
     // Initialise amounts
-    if (!bookings[code]) {
-      bookings[code] = {
+    if (!BOOKINGS[code]) {
+      BOOKINGS[code] = {
         serviceFee:     0.0,
         cleaningFee:    0.0,
         linenFee:       0.0,
@@ -85,95 +88,85 @@ function generateAirbnbReport() {
         coHostPayout:   0.0,
         totalPayout:    0.0,
         adjustment:     0.0,
-        grossEarnings:  0.0
+        grossEarnings:  0.0,
       };
     }
 
     // Record transaction details if relevant
     if ([ "Reservation", "Co-Host payout", "Cancellation Fee" ].includes(type)) {
-      bookings[code].date           = fetchDate(row[colDate]);
-      bookings[code].type           = type;
-      bookings[code].start          = fetchDate(row[colStartDate]);
-      bookings[code].end            = fetchDate(row[colEndDate]);
-      bookings[code].nights         = fetchInt(row[colNights]);
-      bookings[code].listing        = fetchString(row[colListing]);
-      bookings[code].guest          = fetchString(row[colGuest]);
+      BOOKINGS[code].code           = code;
+      BOOKINGS[code].date           = fetchDate(row[colBookingDate]);
+      BOOKINGS[code].start          = fetchDate(row[colStartDate]);
+      BOOKINGS[code].end            = fetchDate(row[colEndDate]);
+      BOOKINGS[code].nights         = fetchInt(row[colNights]);
+      BOOKINGS[code].listing        = fetchString(row[colListing]);
+      BOOKINGS[code].guest          = fetchString(row[colGuest]);
+      BOOKINGS[code].status         = fetchString(row[colBookingStatus]);
     }
 
     // Handle different transaction types
     if (type == "Reservation") {
-      bookings[code].totalPayout    = amount;
-      bookings[code].grossEarnings += fetchFloat(row[colGrossEarnings]);
-      bookings[code].serviceFee    += fetchFloat(row[colServiceFee]);
-      bookings[code].cleaningFee   += fetchFloat(row[colCleaningFee]);
-      bookings[code].linenFee      += fetchFloat(row[colLinenFee]);
-      bookings[code].petFee        += fetchFloat(row[colPetFee]);
+      BOOKINGS[code].type = "Reservation";
+      BOOKINGS[code].totalPayout    = amount;
+      BOOKINGS[code].grossEarnings += fetchFloat(row[colGrossEarnings]);
+      BOOKINGS[code].serviceFee    += fetchFloat(row[colServiceFee]);
+      BOOKINGS[code].cleaningFee   += fetchFloat(row[colCleaningFee]);
+      BOOKINGS[code].linenFee      += fetchFloat(row[colLinenFee]);
+      BOOKINGS[code].petFee        += fetchFloat(row[colPetFee]);
     } else if (type == "Pass Through Tot") {
-      bookings[code].passThroughTot = amount;
+      BOOKINGS[code].passThroughTot = amount;
     } else if (type == "Co-Host payout") {
-      bookings[code].coHostPayout   = amount;
-      bookings[code].totalPayout    = amount;
-      bookings[code].passThroughTot = fetchFloat(row[colAirbnbRemittedTax]);
+      if (amount < 0) {
+        BOOKINGS[code].coHostPayout   = -amount;
+      } else {
+        BOOKINGS[code].type = "Co-Host";
+        BOOKINGS[code].coHostPayout   = amount;
+        BOOKINGS[code].totalPayout    = amount;
+        BOOKINGS[code].passThroughTot = fetchFloat(row[colAirbnbRemittedTax]);
+      }
     } else if (type == "Resolution Adjustment") {
-      bookings[code].adjustment    += amount;
-      bookings[code].grossEarnings += fetchFloat(row[colGrossEarnings]);
+      BOOKINGS[code].adjustment    += amount;
+      BOOKINGS[code].grossEarnings += fetchFloat(row[colGrossEarnings]);
     // } else if (type == "Adjustment") {
-    //   bookings[code].adjustment    += amount;
-    //   bookings[code].grossEarnings += amount;
-    //   bookings[code].serviceFee    += fetchFloat(row[colServiceFee]);
-    //   bookings[code].cleaningFee   += fetchFloat(row[colCleaningFee]);
-    //   bookings[code].linenFee      += fetchFloat(row[colLinenFee]);
-    //   bookings[code].petFee        += fetchFloat(row[colPetFee]);
+    //   BOOKINGS[code].adjustment    += amount;
+    //   BOOKINGS[code].grossEarnings += amount;
+    //   BOOKINGS[code].serviceFee    += fetchFloat(row[colServiceFee]);
+    //   BOOKINGS[code].cleaningFee   += fetchFloat(row[colCleaningFee]);
+    //   BOOKINGS[code].linenFee      += fetchFloat(row[colLinenFee]);
+    //   BOOKINGS[code].petFee        += fetchFloat(row[colPetFee]);
     } else if (type == "Cancellation Fee" || type == "Cancellation Fee Refund") {
-      bookings[code].adjustment    += amount;
-      bookings[code].grossEarnings += amount;
+      BOOKINGS[code].type = "Cancellation";
+      BOOKINGS[code].adjustment    += amount;
+      BOOKINGS[code].grossEarnings += amount;
     }
   }
   
   // Output rows
-  var outputRows = [];
-  for (var code in bookings) {
-    var b = bookings[code];
+  const OUTPUT = [];
+  for (var code in BOOKINGS) {
+    var b = BOOKINGS[code];
     if (!b.type || b.type == "") continue;
-    outputRows.push([
-      code,
-      b.type,
-      b.date,
-      b.listing,
-      b.guest,
-      b.start,
-      b.end,
-      b.nights,
-      b.grossEarnings,
-      b.serviceFee,
-      b.cleaningFee,
-      b.linenFee,
-      b.petFee,
-      b.passThroughTot,
-      b.coHostPayout,
-      b.adjustment,
-      b.totalPayout
-    ]);
+    OUTPUT.push(b);
   }
   
   // Save output data if available
-  if (outputRows.length > 0) {
+  if (OUTPUT.length > 0) {
     // Create new spreadsheet
     const inputSheetName = sheet.getSheetName();
     const timestamp = Utilities.formatDate(started, spreadsheet.getSpreadsheetTimeZone(), "yyyy-MM-dd HH:mm:ss");
     const prefix = CONFIG[REPORT_PREFIX];
     const bookingsSheetName = `${prefix} ${inputSheetName} ${timestamp}`;
-    const bookings = SpreadsheetApp.create(bookingsSheetName);
+    const bookingsSheet = SpreadsheetApp.create(bookingsSheetName);
     
     // Put in reports folder
-    DriveApp.getFileById(bookings.getId())
+    DriveApp.getFileById(bookingsSheet.getId())
         .moveTo(getAirbnbReportFolder());
   
     // Make the summary sheet for the report
-    const summarySheet = getSummarySheet(bookings);
+    const summarySheet = getSummarySheet(bookingsSheet);
   
     // Copy source data and format nicely
-    const sourceSheet = sheet.copyTo(bookings);
+    const sourceSheet = sheet.copyTo(bookingsSheet);
     sourceSheet.setName(inputSheetName)
         .setTabColor(LIGHT_GRAY);
     sourceSheet.getDataRange()
@@ -181,47 +174,66 @@ function generateAirbnbReport() {
         .setFontSize(8);
     sourceSheet.autoResizeColumns(1, sourceSheet.getDataRange().getLastColumn());
     sourceSheet.autoResizeRows(1, sourceSheet.getDataRange().getLastRow());
+    var rowHeight = sourceSheet.getRowHeight(1);
+    sourceSheet.setRowHeightsForced(1, sourceSheet.getDataRange().getLastRow(), Math.round(rowHeight * 0.75));
     
     // Sort the data by start date
-    outputRows.sort((a, b) => (a.start < b.start ) ? -1 : (a.start > b.start ) ? 1 : 0 );
+    OUTPUT.sort((a, b) => (a.start < b.start) ? -1 : (a.start > b.start) ? 1 : 0 );
 
     // Iterate through data rows
-    var interval = Math.round(outputRows.length / 20.0);
-    for (var i = 0; i < outputRows.length; i++) {
-      const row = outputRows[i];
+    var interval = Math.round(OUTPUT.length / 20.0);
+    for (var i = 0; i < OUTPUT.length; i++) {
+      const b = OUTPUT[i];
 
       // Log progress
       if (i % interval == 0) {
-        var percent = 5 * Math.round(20.0 * (i / outputRows.length));
-        var message = `Processing ${outputRows.length} earnings transactions (${percent}% complete)`;
+        var percent = 5 * Math.round(20.0 * (i / OUTPUT.length));
+        var message = `Processing ${OUTPUT.length} earnings transactions (${percent}% complete)`;
         SpreadsheetApp.getActiveSpreadsheet()
             .toast(message, "Running", 10);
         Logger.log(message);
       }
     
       // Get correct sheet for listing
-      var listing = row[3];
+      var listing = b.listing;
       if (! (listing in NAMES)) {
         NAMES[listing] = listing;
-        LISTING[listing] = listing;
+        LISTINGS[listing] = listing;
         FEES[listing] = 0.0;
       }
       var name = NAMES[listing];
       if (! SHEETS.includes(name)) {
         SHEETS.push(name);
       }
-      var listingSheet = getListingSheet(bookings, name);
+      var listingSheet = getListingSheet(bookingsSheet, name);
 
-      // Append data after removing listing
-      row.splice(3, 1);
-      listingSheet.appendRow(row);
+      // Append data
+      listingSheet.appendRow([
+        b.code,
+        b.type,
+        b.date,
+        b.guest,
+        b.status,
+        b.start,
+        b.end,
+        b.nights,
+        b.grossEarnings,
+        b.serviceFee,
+        b.cleaningFee,
+        b.linenFee,
+        b.petFee,
+        b.passThroughTot,
+        b.coHostPayout,
+        b.adjustment,
+        b.totalPayout
+      ]);
     }
 
     // Go through all listings reports
     for (var n = 0; n < SHEETS.length; n++) {
       var name = SHEETS[n];
       var listing = LISTINGS[name];
-      var listingSheet = bookings.getSheetByName(name);
+      var listingSheet = bookingsSheet.getSheetByName(name);
 
       // Log progress
       var message = `Creating report sheet for listing '${name}' (${n + 1} of ${SHEETS.length})`;
@@ -232,17 +244,17 @@ function generateAirbnbReport() {
       // Format column cells in listing sheet
       var height = listingSheet.getDataRange().getHeight();
       listingSheet.getRange(3, 3, height, 1).setNumberFormat("yyyy-mm-dd");
-      listingSheet.getRange(3, 5, height, 1).setNumberFormat("yyyy-mm-dd");
       listingSheet.getRange(3, 6, height, 1).setNumberFormat("yyyy-mm-dd");
-      listingSheet.getRange(3, 8, height, 14).setNumberFormat("#,##0.00");
+      listingSheet.getRange(3, 7, height, 1).setNumberFormat("yyyy-mm-dd");
+      listingSheet.getRange(3, 9, height, 14).setNumberFormat("#,##0.00");
 
       // Calculate total earnings for listing
       var earningsTotal = 0.0;
       for (var r = 3; r <= height; r++) {
         // Get reservation payout data for row
         var isReservation = (listingSheet.getRange(r, 2).getValue() == "Reservation");
-        var rowPayout = listingSheet.getRange(r, 16).getValue();
-        var rowTourist = listingSheet.getRange(r, 13).getValue();
+        var rowPayout = listingSheet.getRange(r, 17).getValue();
+        var rowTourist = listingSheet.getRange(r, 14).getValue();
         
         // Make calculations based on row type
         var rowAirbnb = rowPayout + (isReservation ? rowTourist : 0.0);
@@ -259,29 +271,34 @@ function generateAirbnbReport() {
         earningsTotal += rowPayout;
 
         // Add formatted total
-        listingSheet.getRange(r, 17, 1, 4)
+        listingSheet.getRange(r, 18, 1, 4)
             .setValues([ rowData ])
             .setFontWeight("bold")
             .setBackground(LIGHT_BLUE);
 
         // Format monetary values
-        listingSheet.getRange(r, 8, 1, 9)
+        listingSheet.getRange(r, 9, 1, 9)
             .setBackground(LIGHT_YELLOW);
+        listingSheet.getRange(r, 9)
+            .setFontWeight("bold");
       }
 
       // Add running totals for months to listing
       var startRow = 3;
-      var currentRow = 3;
-      do {
+      var currentRow = startRow;
+      var startMonth = listingSheet.getRange(startRow, 6).getValue().getMonth();
+
+      while (listingSheet.getRange(++currentRow, 6).getValue() !== "") {
         // Check if month has changed
-        var startMonth = listingSheet.getRange(startRow, 5).getValue().getMonth();
-        var currentMonth = listingSheet.getRange(currentRow, 5).getValue().getMonth();
+        var currentMonth = listingSheet.getRange(currentRow, 7).getValue().getMonth();
+
+        // Add rows if month has ended
         if (currentMonth != startMonth) {
-          // Add new row for subtotals
+          // New row for subtotals
           listingSheet.insertRows(currentRow);
 
           // Calculate column totals
-          for (var currentColumn = 8; currentColumn <= NHEADERS; currentColumn++) {
+          for (var currentColumn = 9; currentColumn <= NHEADERS; currentColumn++) {
             calculateSubtotal(listingSheet, currentColumn, startRow, currentRow);
           }
 
@@ -289,7 +306,7 @@ function generateAirbnbReport() {
           listingSheet.getRange(currentRow, 1, 1, NHEADERS)
               .setFontWeight("bold")
               .setBackground(LIGHT_GREEN);
-          listingSheet.getRange(currentRow, 7)
+          listingSheet.getRange(currentRow, 8)
               .setValue("Subtotal")
               .setBackground(DARK_GREEN)
               .setFontColor("white");
@@ -297,11 +314,12 @@ function generateAirbnbReport() {
           // Update row details
           currentRow++;
           startRow = currentRow;
+          startMonth = currentMonth;
         }
-      } while (listingSheet.getRange(++currentRow, 5).getValue() !== "");
+      }
 
       // Add final running total
-      for (var currentColumn = 8; currentColumn <= NHEADERS; currentColumn++) {
+      for (var currentColumn = 9; currentColumn <= NHEADERS; currentColumn++) {
         calculateSubtotal(listingSheet, currentColumn, startRow, currentRow);
       }
 
@@ -309,15 +327,15 @@ function generateAirbnbReport() {
       listingSheet.getRange(currentRow, 1, 1, NHEADERS)
           .setFontWeight("bold")
           .setBackground(LIGHT_GREEN);
-      listingSheet.getRange(currentRow, 7)
+      listingSheet.getRange(currentRow, 8)
           .setValue("Subtotal")
           .setBackground(DARK_GREEN)
           .setFontColor("white");
 
       // Add actual total
       var lastRow = currentRow + 1;
-      listingSheet.getRange(lastRow, 8).setValue("Total");
-      for (var currentColumn = 8; currentColumn <= NHEADERS; currentColumn++) {
+      listingSheet.getRange(lastRow, 9).setValue("Total");
+      for (var currentColumn = 9; currentColumn <= NHEADERS; currentColumn++) {
         var columnTotal = calculateSubtotal(listingSheet, currentColumn, 3, lastRow);
         listingSheet.getRange(lastRow, currentColumn).setValue(columnTotal / 2.0);
       }
@@ -326,7 +344,7 @@ function generateAirbnbReport() {
       listingSheet.getRange(lastRow, 1, 1, NHEADERS)
           .setFontWeight("bold")
           .setBackground(LIGHT_BLUE);
-      listingSheet.getRange(lastRow, 7)
+      listingSheet.getRange(lastRow, 8)
           .setValue("Total")
           .setBackground(DARK_BLUE)
           .setFontColor("white");
@@ -339,44 +357,40 @@ function generateAirbnbReport() {
       listingSheet.getRange(1, 1)
           .setValue(listing)
           .setFontSize(16);
-      listingSheet.getRange(2, 1, currentRow, 6)
+      listingSheet.getRange(2, 1, currentRow, 7)
           .setHorizontalAlignment("left");
-      listingSheet.getRange(2, 7, currentRow, 15)
+      listingSheet.getRange(2, 8, currentRow, 15)
           .setHorizontalAlignment("right");
 
       // Add groups for collapsng columns
-      listingSheet.getRange(1, 8, lastRow, 5).shiftColumnGroupDepth(1);
-      listingSheet.getRange(1, 8, lastRow, 9).shiftColumnGroupDepth(1);
-
-      // Freeze rows and columns
-      // listingSheet.setFrozenRows(2);
-      // listingSheet.setFrozenColumns(7);
+      listingSheet.getRange(1, 10, lastRow, 4).shiftColumnGroupDepth(1);
+      listingSheet.getRange(1, 10, lastRow, 8).shiftColumnGroupDepth(1);
 
       // Add data for this listing to summary sheet
       summarySheet.appendRow([ name, listing, height - 2, earningsTotal ]);    
     }
 
     // Get first listing sheet to use as source for formatting
-    var firstSheet = bookings.getSheetByName(SHEETS[0]);
+    var firstSheet = bookingsSheet.getSheetByName(SHEETS[0]);
 
     // Log progress
-    var message = `Generating summary report sheet (${SHEETS.length} listings)`;
+    var message = `Generating summary report for ${SHEETS.length} listings`;
     SpreadsheetApp.getActiveSpreadsheet()
         .toast(message, "Running", 15);
     Logger.log(message);
 
     // Go through all listings again to copy format
     for (var n = 0; n < SHEETS.length; n++) {
-      var listingSheet = bookings.getSheetByName(SHEETS[n]);
+      var listingSheet = bookingsSheet.getSheetByName(SHEETS[n]);
         
       // Set all sheets to have identical column widths to first
-      for (var c = 1; c <= 8; c++) {
+      for (var c = 1; c <= 9; c++) {
         var columnWidth = firstSheet.getColumnWidth(c);
 
-        // Except column four which uses maximum
-        if (c == 4) {
+        // Except columns 2, 4 and 5 which uses maximum
+        if (c == 2 || c == 4 || c == 5) {
           for (var m = 1; m < SHEETS.length; m++) {
-            var otherSheet = bookings.getSheetByName(SHEETS[m]);
+            var otherSheet = bookingsSheet.getSheetByName(SHEETS[m]);
             var otherWidth = otherSheet.getColumnWidth(c);
             if (otherWidth > columnWidth) columnWidth = otherWidth;
           }
@@ -384,14 +398,14 @@ function generateAirbnbReport() {
         listingSheet.setColumnWidth(c, columnWidth);
       }
 
-      // All other columns identical to maximum column eight
-      var grossWidth = firstSheet.getColumnWidth(8);
+      // All other columns identical to maximum column nine
+      var grossWidth = firstSheet.getColumnWidth(9);
       for (var m = 1; m < SHEETS.length; m++) {
-        var otherSheet = bookings.getSheetByName(SHEETS[m]);
-        var otherWidth = otherSheet.getColumnWidth(8);
+        var otherSheet = bookingsSheet.getSheetByName(SHEETS[m]);
+        var otherWidth = otherSheet.getColumnWidth(9);
         if (otherWidth > grossWidth) grossWidth = otherWidth;
       }
-      listingSheet.setColumnWidths(8, 13, grossWidth);
+      listingSheet.setColumnWidths(9, 13, grossWidth);
     }
 
     // Format column cells in summary sheet
@@ -440,8 +454,8 @@ function generateAirbnbReport() {
         .setFontColor(MED_GRAY);
     
     // Make sure summary is first
-    bookings.setActiveSheet(summarySheet);
-    bookings.moveActiveSheet(0);
+    bookingsSheet.setActiveSheet(summarySheet);
+    bookingsSheet.moveActiveSheet(0);
 
     SpreadsheetApp.getUi().alert(`Created ${bookingsSheetName}`);
   } else {
@@ -498,8 +512,8 @@ function fetchInt(data) {
 /**
  * Create summary sheet
  */
-function getSummarySheet(bookings) {
-  var summarySheet = bookings.getActiveSheet();
+function getSummarySheet(bookingsSheet) {
+  var summarySheet = bookingsSheet.getActiveSheet();
   summarySheet.setName("Summary")
         .setTabColor(LIGHT_PURPLE);
 
@@ -520,10 +534,11 @@ function getSummarySheet(bookings) {
 /**
  * Get or create sheet for an individual listing
  */
-function getListingSheet(bookings, name) {
-  var listingSheet = bookings.getSheetByName(name);
+function getListingSheet(bookingsSheet, name) {
+  var listingSheet = bookingsSheet.getSheetByName(name);
+
   if (listingSheet === null) {
-    listingSheet = bookings.insertSheet(1);
+    listingSheet = bookingsSheet.insertSheet(1);
     listingSheet.setName(name)
         .setTabColor(LIGHT_BLUE);
 
