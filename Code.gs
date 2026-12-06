@@ -1,5 +1,5 @@
 /**
- * Airbnb Earnings CSV Reporting
+ * Airbnb Earnings Reporting
  * 
  * This script generates reports based on the Airbnb earnings CSV
  * file downloads that replicates most features presnt in the old
@@ -14,7 +14,8 @@
  * More detiled instructions and help available in README.md file.
  * 
  * Created 11 September 2026
- * Updated 13 October 2026
+ * Updated 03 December 2026
+ * 
  * Copyright 2026 by Andrew Donald Kennedy
  */
 
@@ -36,10 +37,12 @@
  * Load the data for each listing from sheet
  */
 function loadListingData() {
+  const started = new Date();
+  
   // Load listings sheet
   try {
-    const started = new Date();
-    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Listings");
+    SPREADSHEET = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = SPREADSHEET.getSheetByName("Listings");
     const data = sheet.getRange(4, 1, sheet.getLastRow() - 4, 3).getValues();
 
     // Process headers
@@ -65,18 +68,28 @@ function loadListingData() {
     }
 
     // Set some configuration
-    CONFIG[GOOGLE_DRIVE_FOLDER] = fetchString(sheet.getRange(4, 6).getValue());
-    CONFIG[CSV_FOLDER] = fetchString(sheet.getRange(5, 6).getValue());
-    CONFIG[REPORT_FOLDER] = fetchString(sheet.getRange(6, 6).getValue());
-    CONFIG[CSV_PREFIX] = fetchString(sheet.getRange(6, 6).getValue());
-    CONFIG[REPORT_PREFIX] = fetchString(sheet.getRange(8, 6).getValue());
-    CONFIG[COMMISSION] = fetchInt(sheet.getRange(10, 6).getValue());
+    getConfig(GOOGLE_DRIVE_FOLDER);
+    getConfig(CSV_FOLDER);
+    getConfig(REPORT_FOLDER);
+    getConfig(CSV_PREFIX);
+    getConfig(REPORT_PREFIX);
+    getConfig(COMMISSION);
 
     // Return start timestamp
     return started;
-  } catch {
-    SpreadsheetApp.getUi().alert(`Failed to find listings data`);
+  } catch(e) {
+    SpreadsheetApp.getUi().alert(`Failed to find listings data: ${e}`);
   }
+}
+
+function getConfig(name) {
+  var range = SPREADSHEET.getRangeByName(name);
+  if (range !== null) {
+    var value = fetchString(range.getValue());
+    CONFIG[name] = value;
+    return value;
+  }
+  return null;
 }
 
 /**
@@ -97,8 +110,8 @@ function loadLatestDownloads() {
 
     var names = data.sort((a, b) => (a.getDateCreated() < b.getDateCreated() ) ? 1 : (a.getDateCreated() > b.getDateCreated() ) ? -1 : 0 )
         .map((f) => f.getName())
-       .filter((a) => a.startsWith(CONFIG[CSV_PREFIX]))
-       .slice(0, 6);
+        .filter((a) => a.startsWith(CONFIG[CSV_PREFIX]))
+        .slice(0, 6);
        
     // Set values on sheet
     const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Listings");
